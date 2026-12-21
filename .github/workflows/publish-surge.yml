@@ -1,0 +1,48 @@
+# نشر اسعار مصر على Surge من GitHub Actions.
+# الأسرار المطلوبة (Settings → Secrets and variables → Actions):
+#   SURGE_TOKEN · SURGE_LOGIN · SUPABASE_URL · SUPABASE_KEY
+# المتغيرات (Variables): SITE_DOMAIN · SITE_URL
+# الملف ده مش مدفوع على أي ريبو — جاهز محليًا لحد ما يوافق العميل.
+name: publish
+on:
+  schedule:
+    # كل 15 دقيقة، ببداية 7 دقايق بعد رأس الربع عشان نتجنب وقت الزحمة (بداية كل ساعة)
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "انشر حتى لو المحتوى ما اتغيرش"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: publish-surge
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: بناء /snap من القاعدة
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python3 tools/make-snapshot.py site/snap
+      - name: هل المحتوى اتغير؟
+        id: diff
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          FORCE: ${{ inputs.force }}
+        run: python3 tools/compare-snapshot.py "$SITE_URL/snap/latest.json" site/snap/latest.json
+      - name: نشر على Surge
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          SURGE_LOGIN: ${{ secrets.SURGE_LOGIN }}
+          SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
+          SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+        run: npx --yes surge ./site "$SITE_DOMAIN"
