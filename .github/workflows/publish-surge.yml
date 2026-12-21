@@ -30,6 +30,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: كاش npm (عشان npx surge ما ينزّلش كل مرة)
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-surge-v1
       - name: بناء /snap من القاعدة
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
