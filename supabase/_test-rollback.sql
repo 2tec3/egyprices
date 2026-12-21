@@ -1,5 +1,5 @@
--- اختبار بدون أي أثر: كل حاجة جوه transaction وبتترجع بـrollback،
--- والـURL وهمي (.invalid) فحتى لو اتنفذ مش بيوصل لحاجة.
+-- اختبار بدون أي أثر: كله جوه transaction وبيترجع بـrollback،
+-- والـURL وهمي (.invalid) فحتى لو اتبعت مش بيوصل لحاجة.
 begin;
 
 create extension if not exists pg_net;
@@ -23,7 +23,7 @@ drop trigger if exists _t_trg on public.prices;
 create trigger _t_trg after insert or update or delete on public.prices
   for each statement execute function public._t_notify_publish();
 
--- جملة واحدة تعدّل صف واحد: المفروض تطلع نداء واحد بس
+-- جملة واحدة بتعدّل صف واحد: المفروض تطلع نداء واحد بس
 update public.prices set sort = sort
  where id = (select id from public.prices order by id limit 1);
 
@@ -33,5 +33,4 @@ select method, url, headers->>'Authorization' as auth, body::text as body
 
 rollback;
 
--- تأكيد إن مفيش حاجة فضلت
 select count(*) as leftover_triggers from pg_trigger where tgname = '_t_trg';
