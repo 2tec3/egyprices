@@ -1,5 +1,6 @@
 -- اختبار بدون أي أثر: كله جوه transaction وبيترجع بـrollback،
 -- والـURL وهمي (.invalid) فحتى لو اتبعت مش بيوصل لحاجة.
+-- بنخزّن نتايج الفحص في إعدادات جلسة (set_config) عشان تفضل بعد الـrollback.
 begin;
 
 create extension if not exists pg_net;
@@ -27,10 +28,18 @@ create trigger _t_trg after insert or update or delete on public.prices
 update public.prices set sort = sort
  where id = (select id from public.prices order by id limit 1);
 
-select count(*) as queued_requests from net.http_request_queue;
-select method, url, headers->>'Authorization' as auth, body::text as body
-  from net.http_request_queue order by id desc limit 1;
+select set_config('t.queued', (select count(*)::text from net.http_request_queue), false);
+select set_config('t.url',    (select url from net.http_request_queue order by id desc limit 1), false);
+select set_config('t.auth',   (select headers->>'Authorization' from net.http_request_queue order by id desc limit 1), false);
+select set_config('t.method', (select method from net.http_request_queue order by id desc limit 1), false);
+select set_config('t.body',   (select body::text from net.http_request_queue order by id desc limit 1), false);
 
 rollback;
 
-select count(*) as leftover_triggers from pg_trigger where tgname = '_t_trg';
+select current_setting('t.queued', true) as queued_requests,
+       current_setting('t.method', true) as method,
+       current_setting('t.url', true)    as url,
+       current_setting('t.auth', true)   as auth_header,
+       current_setting('t.body', true)   as body,
+       (select count(*) from pg_trigger where tgname = '_t_trg') as leftover_triggers,
+       (select count(*) from pg_proc where proname = '_t_notify_publish') as leftover_functions;
