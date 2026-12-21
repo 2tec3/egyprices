@@ -8,6 +8,8 @@ on:
   schedule:
     # كل 15 دقيقة، ببداية 7 دقايق بعد رأس الربع عشان نتجنب وقت الزحمة (بداية كل ساعة)
     - cron: "7,22,37,52 * * * *"
+  repository_dispatch:
+    types: [content_changed]   # المسار الفوري: Supabase بينادي هنا وقت أي تعديل
   workflow_dispatch:
     inputs:
       force:

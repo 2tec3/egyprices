@@ -18,3 +18,9 @@
 ## ملاحظات
 - المفتاح العام (publishable) مش سر، بس سايبه secret عشان مايتلزقش في الكود.
 - توكن Surge **سر فعلًا**: بيتحط في Secrets بس، ومش بيوصل للمتصفح أبدًا.
+
+## المسار الفوري (اختياري)
+`supabase/notify-publish.sql` بيعمل triggers على جداول المحتوى، وكل تعديل بينادي
+`repository_dispatch` (event_type = content_changed) على GitHub. التوكن بيتقرا من
+Supabase Vault (`github_dispatch_token`)، مش من الكود ومش من المتصفح.
+`supabase/_test-rollback.sql` اختبار داخل transaction بيترجع بـrollback، على URL وهمي.
