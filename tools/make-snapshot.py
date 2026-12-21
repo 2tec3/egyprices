@@ -38,6 +38,7 @@ def main(outdir):
     rows = get("/rest/v1/market_price_rows?select=price_id,paid,report_count,checked_on&active=is.true&order=checked_on.desc&limit=500")
     fares = get("/rest/v1/market_fares?select=route_id,mode,fare,report_count,checked_on&active=is.true&order=checked_on.desc&limit=500")
     overrides = get_rpc("transport_overrides", {})
+    railway = get_rpc("railway_overrides", {})
     settings = get_rpc("public_site_settings", {})
     settings_obj = {}
     for row in (settings or []):
@@ -64,7 +65,7 @@ def main(outdir):
     # يبقى نفس اسم الملف ومفيش أي تنزيل جديد على الأجهزة.
     site_body = {"categories": cats, "prices": prices, "notices": notices,
                  "marketRows": rows, "settings": settings_obj,
-                 "fares": fares, "overrides": overrides}
+                 "fares": fares, "overrides": overrides, "railway": railway}
     news_body = {"articles": index}
     sh = hashlib.sha256(dump(site_body)).hexdigest()[:16]
     nh = hashlib.sha256(dump(news_body)).hexdigest()[:16]

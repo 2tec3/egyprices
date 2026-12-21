@@ -923,8 +923,17 @@ window.EGY_STORE = (function () {
     return readLS(key) === id ? id : null;
   }
 
+  /* بلاغات المواصلات العامة: نفس الطلب بيتكرر مع كل رسمة للصفحة، فبنكاشه
+     في الجلسة بدل ما يتبعت كل مرة (الرد صغير جدًا وأغلب الوقت فاضي). */
+  var transportReportsCache = Object.create(null);
   function publicTransportReports(ids) {
-    return request("/rest/v1/rpc/public_transport_reports", { method: "POST", body: { ids: ids }, timeout: 5500 });
+    var key = (ids || []).join(",");
+    if (transportReportsCache[key]) return Promise.resolve(transportReportsCache[key]);
+    return request("/rest/v1/rpc/public_transport_reports", { method: "POST", body: { ids: ids }, timeout: 5500 })
+      .then(function (r) {
+        transportReportsCache[key] = r || [];
+        return transportReportsCache[key];
+      });
   }
 
   /* الأسعار السوقية المعتمدة — عامة ومفيهاش أي بيانات عن اللي بلّغ. */
@@ -1133,9 +1142,17 @@ window.EGY_STORE = (function () {
   }
 
   /* تعديلات القطارات: قراءة عامة + كتابة للمشرف */
-  function railwayOverrides() {
+  function railwayOverridesDb() {
     return request("/rest/v1/rpc/railway_overrides", { method: "POST", body: {}, timeout: 12000 })
       .then(function (r) { return r || []; });
+  }
+
+  function railwayOverrides() {
+    if (!staticOn()) return railwayOverridesDb();
+    return staticSnap("prices").then(function (d) {
+      if (!d || !d.railway) throw new Error("no railway");
+      return d.railway;
+    }, railwayOverridesDb);
   }
 
   /* تعديل رقم في القطارات: نفس شكل تعديل خطوط المواصلات */
