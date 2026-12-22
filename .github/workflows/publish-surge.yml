@@ -62,4 +62,9 @@ jobs:
           SURGE_LOGIN: ${{ secrets.SURGE_LOGIN }}
           SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
           SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
-        run: npx --yes surge ./site "$SITE_DOMAIN"
+        run: |
+          # الدومين الأساسي + النسخ اللي على دوميناته الخاصة (نفس المحتوى، مشاريع Surge منفصلة)
+          for d in "$SITE_DOMAIN" "egy-prices.com" "www.egy-prices.com"; do
+            echo "publish → $d"
+            npx --yes surge ./site "$d"
+          done
