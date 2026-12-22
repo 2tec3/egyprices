@@ -6,8 +6,9 @@
 name: publish
 on:
   schedule:
-    # احتياطي بس: كل 6 ساعات. المسار الأساسي هو repository_dispatch من القاعدة وقت أي تعديل.
-    - cron: "7 */6 * * *"
+    # كل 15 دقيقة. السحب بقى incremental فالتكلفة 0.6 كيلو لكل تشغيل بدل 43 كيلو.
+    # لما يتظبط webhook من القاعدة (repository_dispatch) نمدّدها لـ6 ساعات.
+    - cron: "7,22,37,52 * * * *"
   repository_dispatch:
     types: [content_changed]   # المسار الفوري: Supabase بينادي هنا وقت أي تعديل
   workflow_dispatch:
