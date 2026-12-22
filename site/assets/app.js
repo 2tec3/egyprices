@@ -4,7 +4,7 @@
 
   var D = window.EGY_PRICES || { meta: { categories: [] }, prices: [] };
   /* رقم بناء الموقع — بيتعرض في الفوتر عشان تعرف الجهاز شغال على أي نسخة من غير أدوات مطورين */
-  var BUILD = "v182";
+  var BUILD = "v183";
   var app = document.getElementById("app");
   var stamp = document.getElementById("footer-stamp");
 
@@ -1526,8 +1526,11 @@
     var hay = (p.name + " " + p.group + " " + p.sourceName + " " +
       (CAT_NAME[p.category] || "") + " " + (p.reference || "") + " " +
       (p.valueMin != null ? p.valueMin + " " + p.valueMax + " " : "") +
-      String(p.value) + " " + (p.note || "")).toLowerCase();
-    return hay.indexOf(q.toLowerCase()) !== -1;
+      String(p.value) + " " + (p.note || ""));
+    /* البحث بيمشي على التطبيع العربي + مرادفات البحث (دجاج/فراخ، بطاطا/بطاطس…) */
+    var S = window.EGY_SEARCH;
+    if (S && typeof S.match === "function") return S.match(hay, q);
+    return hay.toLowerCase().indexOf(q.toLowerCase()) !== -1;
   }
 
   function filtered() {

@@ -23,6 +23,77 @@ window.EGY_SEARCH = (function () {
       .toLowerCase();
   }
 
+  /* ---------- مرادفات مصرية ----------
+     الكلمة اللي الناس بتكتبها ← الكلمات اللي بنبص عليها في البيانات.
+     كل مجموعة بتتطبع في الاتجاهين، وبتتخزن بعد التطبيع (ة→ه، أإآ→ا، ى→ي). */
+  var SYN_GROUPS = [
+    ["دجاج", "فراخ", "دواجن", "فرخة", "دجاجة", "فراخة"],
+    ["بطاطا", "بطاطس"],
+    ["لبن", "حليب"],
+    ["بيض", "بيضة", "بيضات"],
+    ["ارز", "رز"],
+    ["عيش", "خبز"],
+    ["مكرونة", "معكرونة", "مكرونه"],
+    ["لحمة", "لحم", "لحوم", "لحوم حمراء", "بتلو", "ضاني", "جاموسي", "كندوز"],
+    ["كبدة", "كبده", "كبد", "قوانص"],
+    ["سمك", "اسماك", "أسماك"],
+    ["بن", "قهوة"],
+    ["شاي", "شاى"],
+    ["سكر", "سكره"],
+    ["زيت", "زيوت"],
+    ["فول", "فول مدمس"],
+    ["طماطم", "طماطة", "بندورة"],
+    ["بصل", "بصلة"],
+    ["عسل", "عسل نحل"],
+    ["ذرة", "ذره"],
+    ["اسمنت", "أسمنت", "سمنت"],
+    ["حديد", "حديد تسليح"],
+    ["سولار", "ديزل"],
+    ["بوتاجاز", "انبوبة", "أنبوبة", "اسطوانة"],
+    ["مواصلات", "أجرة", "اجرة", "تاكسي", "سرفيس"],
+    ["قطار", "قطارات", "سكة حديد"],
+    ["دولار", "امريكي", "أمريكي"],
+    ["ذهب", "دهب"],
+    ["فضة", "فضه"]
+  ];
+  var SYN = {};
+  SYN_GROUPS.forEach(function (group) {
+    var keys = group.map(norm).filter(Boolean);
+    keys.forEach(function (k) {
+      var list = SYN[k] || (SYN[k] = []);
+      keys.forEach(function (other) { if (other !== k && list.indexOf(other) < 0) list.push(other); });
+    });
+  });
+
+  /* كل البدائل لكلمة واحدة (الكلمة نفسها الأول) */
+  function variants(t) {
+    var b = bare(t);
+    var out = [t];
+    if (b !== t) out.push(b);
+    (SYN[t] || []).forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+    (SYN[b] || []).forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+    return out;
+  }
+
+  /* مطابقة نص حر: كل كلمة في البحث لازم تظهر (هي أو مرادفها) جوه النص،
+     والكلمة اللي جزء من اسم أطول بتتحسب برضه. */
+  /* كلمة قصيرة (3 حروف أو أقل) لازم تبدأ كلمة كاملة — عشان «بن» ما تمسكش «بنزين»،
+     و«بيض» ما تمسكش «أبيض». الكلمة الطويلة ينفع تيجي جوه كلمة أطول. */
+  function hitWord(h, v) {
+    if (!v) return false;
+    if (v.length <= 3) return (" " + h + " ").indexOf(" " + v + " ") >= 0;
+    return h.indexOf(v) >= 0;
+  }
+
+  function match(hay, q) {
+    var h = norm(hay);
+    var toks = tokens(q);
+    if (!toks.length) return true;
+    return toks.every(function (t) {
+      return variants(t).some(function (v) { return hitWord(h, v); });
+    });
+  }
+
   /* كلمات السؤال اللي مش جزء من اسم الحاجة */
   var STOP = {};
   ("سعر اسعار بكام كام كم اليوم دلوقتي النهارده جنيه جنية كيلو الكيلو جرام ايه ايش\n" +
@@ -172,9 +243,14 @@ window.EGY_SEARCH = (function () {
     if (full && key.indexOf(full) >= 0) s += 40;
     var words = key.split(" ");
     toks.forEach(function (t) {
-      if (key.indexOf(t) === 0) { s += 14; hit++; strong++; return; }
-      if ((" " + key).indexOf(" " + t) >= 0) { s += 10; hit++; strong++; return; }
-      if (key.indexOf(t) >= 0) { s += 7; hit++; strong++; return; }
+      var alts = variants(t);
+      for (var a = 0; a < alts.length; a++) {
+        var v = alts[a];
+        if (!v) continue;
+        if (key.indexOf(v) === 0) { s += (a ? 11 : 14); hit++; strong++; return; }
+        if ((" " + key).indexOf(" " + v) >= 0) { s += (a ? 8 : 10); hit++; strong++; return; }
+        if (key.indexOf(v) >= 0) { s += (a ? 6 : 7); hit++; strong++; return; }
+      }
       for (var i = 0; i < words.length; i++) {
         var w = bare(words[i]);
         if (w.length < 3) continue;
@@ -416,5 +492,5 @@ window.EGY_SEARCH = (function () {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
   else mount();
 
-  return { mount: mount, open: open, close: close, search: search, norm: norm };
+  return { mount: mount, open: open, close: close, search: search, norm: norm, match: match, variants: variants };
 })();
