@@ -148,7 +148,11 @@ window.EGY_TRANSPORT_UI = (function () {
      مش عدد مرات ظهور الاسم في الأطراف — عشان الشيب ما يوعدش برقم مش هيتعرض. */
   function placesFor(gov) {
     var seen = {}, order = [];
-    var rs = routesFor(gov);
+    /* نفس فلتر القائمة بالظبط (النوع + البحث) من غير فلتر المكان نفسه —
+       فالعدّاد على الشيب = عدد الخطوط اللي هتظهر لما تدوس عليه، في أي حالة. */
+    var rs = routesFor(gov).filter(function (r) {
+      return (state.type === "all" || r.type === state.type) && matches(r, state.q);
+    });
     rs.forEach(function (r) {
       [r.from, r.to].forEach(function (n) {
         var t = String(n == null ? "" : n).trim();
@@ -1227,12 +1231,33 @@ window.EGY_TRANSPORT_UI = (function () {
     });
   }
 
+  /* الشيبس بتتبني من نفس الفلتر الحالي، فبتتبني من جديد لما البحث أو النوع يتغير
+     (أسماء وعدّادات) بدل ما تفضل أرقام قديمة مكتوبة. */
   function syncPlaces(host) {
-    var np = normAr(state.place);
+    var box = host.querySelector(".tr-places");
+    var html = placesHtml();
+    if (!html) { if (box) box.parentNode.removeChild(box); return; }
+    var tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    var fresh = tmp.firstChild;
+    if (box) box.parentNode.replaceChild(fresh, box);
+    else {
+      var filters = host.querySelector(".tr-filters");
+      if (filters && filters.parentNode) filters.parentNode.insertBefore(fresh, filters);
+    }
+    bindPlaceChips(host);
+  }
+
+  function bindPlaceChips(host) {
     Array.prototype.forEach.call(host.querySelectorAll(".tr-place"), function (b) {
-      var on = !!np && normAr(b.getAttribute("data-place")) === np;
-      b.classList.toggle("is-on", on);
-      b.setAttribute("aria-pressed", on ? "true" : "false");
+      if (b.getAttribute("data-wired") === "1") return;
+      b.setAttribute("data-wired", "1");
+      b.addEventListener("click", function () {
+        var name = b.getAttribute("data-place");
+        state.place = (normAr(state.place) === normAr(name)) ? "" : name;
+        syncPlaces(host);
+        refreshList(host);
+      });
     });
   }
 
@@ -1296,14 +1321,7 @@ window.EGY_TRANSPORT_UI = (function () {
         refreshList(host);
       });
     }
-    Array.prototype.forEach.call(host.querySelectorAll(".tr-place"), function (b) {
-      b.addEventListener("click", function () {
-        var name = b.getAttribute("data-place");
-        state.place = (normAr(state.place) === normAr(name)) ? "" : name;
-        syncPlaces(host);
-        refreshList(host);
-      });
-    });
+    bindPlaceChips(host);
     Array.prototype.forEach.call(host.querySelectorAll(".tr-filter"), function (b) {
       b.addEventListener("click", function () {
         state.type = b.getAttribute("data-type");
@@ -1311,6 +1329,7 @@ window.EGY_TRANSPORT_UI = (function () {
           x.classList.toggle("is-on", x === b);
           x.setAttribute("aria-pressed", x === b ? "true" : "false");
         });
+        syncPlaces(host);
         refreshList(host);
       });
     });

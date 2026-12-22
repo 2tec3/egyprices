@@ -2633,3 +2633,14 @@ tr.section-note-row .sec-note { font-weight: 400; }
 .tr-fuel { margin: 10px 0 0; font-size: 13px; line-height: 1.9; color: var(--muted); }
 .tr-fuel b { color: var(--text); font-weight: 700; }
 .tr-fuel-badge { display: inline-block; margin-inline-end: 8px; padding: 1px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--market); background: var(--market-soft); border: 1px solid rgba(240, 179, 87, .42); white-space: nowrap; }
+
+/* ===== فيديو تعريفي داخل الرئيسية — بعرض محتوى الموقع نفسه، مفيش max-width ثابت ===== */
+.ep-intro { width: 100%; margin: 14px 0 0; padding: 0; box-sizing: border-box; }
+.ep-intro__v {
+  display: block; width: 100%; max-width: 100%; height: auto;
+  aspect-ratio: 16 / 9; object-fit: cover;
+  border-radius: 18px; background: #12132b;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+}
+.ep-intro__img { display: block; width: 100%; height: auto; border-radius: 18px; }
+@media (prefers-reduced-motion: reduce) { .ep-intro__v { animation: none !important; } }

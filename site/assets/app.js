@@ -4,7 +4,7 @@
 
   var D = window.EGY_PRICES || { meta: { categories: [] }, prices: [] };
   /* رقم بناء الموقع — بيتعرض في الفوتر عشان تعرف الجهاز شغال على أي نسخة من غير أدوات مطورين */
-  var BUILD = "v180";
+  var BUILD = "v182";
   var app = document.getElementById("app");
   var stamp = document.getElementById("footer-stamp");
 
@@ -2000,6 +2000,43 @@
     });
   }
 
+  /* فيديو تعريفي داخل الصفحة — بعرض محتوى الموقع نفسه (مش max-width ثابت)،
+     16:9، بوستر خفيف، وبيتشغّل لما يبان في الشاشة بس. */
+  function introHtml(slug, label) {
+    return '<section class="ep-intro" aria-label="' + esc(label) + '">' +
+      '<video class="ep-intro__v" poster="/assets/intro/' + slug + '-poster.jpg" width="960" height="540" ' +
+      'muted playsinline loop preload="none" disablepictureinpicture>' +
+      '<source src="/assets/intro/' + slug + '.webm" type="video/webm">' +
+      '<source src="/assets/intro/' + slug + '.mp4" type="video/mp4">' +
+      "</video></section>";
+  }
+
+  function wireIntro() {
+    var vids = [].slice.call(app.querySelectorAll(".ep-intro__v"));
+    if (!vids.length) return;
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+    vids.forEach(function (v) {
+      if (v.getAttribute("data-wired") === "1") return;
+      v.setAttribute("data-wired", "1");
+      v.addEventListener("error", function () {
+        v.style.display = "none";
+        var img = document.createElement("img");
+        img.src = v.getAttribute("poster") || "";
+        img.alt = "";
+        img.className = "ep-intro__img";
+        if (v.parentNode) v.parentNode.appendChild(img);
+      });
+      if (reduce && reduce.matches) return;
+      if (!("IntersectionObserver" in window)) { v.play().catch(function () {}); return; }
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (e.isIntersecting) { v.play().catch(function () {}); } else { try { v.pause(); } catch (x) {} }
+        });
+      }, { threshold: 0.25 });
+      io.observe(v);
+    });
+  }
+
   function renderHomePage() {
     app.innerHTML =
       '<section class="home-hero">' +
@@ -2008,12 +2045,16 @@
       '<p class="home-lede">الوقود والكهرباء والغاز والخبز ومواد البناء والغذاء والذهب، وأجرة المواصلات في المحافظات.</p>' +
       "</section>" +
 
+      introHtml("egyprices-intro-opt1", "نظرة سريعة على اسعار مصر") +
+
       '<form class="home-search" id="home-search" role="search">' +
       '<input id="home-q" type="search" autocomplete="off" placeholder="دوّر على سعر: بنزين، أرز، أسمنت…" aria-label="ابحث عن سعر">' +
       '<button type="submit" class="btn btn-primary">دوّر</button>' +
       "</form>" +
 
       homeNumsHtml() +
+
+      introHtml("egyprices-intro-opt2", "لوحة أسعار حية — نظرة سريعة على اسعار مصر") +
 
       '<h2 class="home-h2">أقسام الموقع</h2>' +
       homeSectionsHtml() +
@@ -2032,6 +2073,7 @@
       '<p class="home-note">الأرقام للاسترشاد فقط، مش سعر ملزم في تعامل تجاري ولا نصيحة شراء.</p>';
 
     wireHomeNews();
+    wireIntro();
 
     var form = document.getElementById("home-search");
     if (form) form.addEventListener("submit", function (e) {
