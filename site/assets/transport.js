@@ -143,19 +143,25 @@ window.EGY_TRANSPORT_UI = (function () {
     return normAr(r.from) === np || normAr(r.to) === np;
   }
 
-  /* الأماكن اللي بتظهر في خطوط المحافظة نفسها — الأكثر تكرارًا الأول */
+  /* الأماكن اللي بتظهر في خطوط المحافظة نفسها — الأكثر تكرارًا الأول.
+     العدّاد = عدد الخطوط اللي الفلتر هيعرضها فعلًا (كل خط مرة واحدة)،
+     مش عدد مرات ظهور الاسم في الأطراف — عشان الشيب ما يوعدش برقم مش هيتعرض. */
   function placesFor(gov) {
-    var seen = {};
-    routesFor(gov).forEach(function (r) {
+    var seen = {}, order = [];
+    var rs = routesFor(gov);
+    rs.forEach(function (r) {
       [r.from, r.to].forEach(function (n) {
         var t = String(n == null ? "" : n).trim();
         if (!t) return;
         var k = normAr(t);
-        if (!seen[k]) seen[k] = { name: t, n: 0 };
-        seen[k].n++;
+        if (!seen[k]) { seen[k] = { name: t, n: 0 }; order.push(k); }
       });
     });
-    return Object.keys(seen).map(function (k) { return seen[k]; })
+    order.forEach(function (k) {
+      var p = seen[k], np = normAr(p.name);
+      p.n = rs.filter(function (r) { return normAr(r.from) === np || normAr(r.to) === np; }).length;
+    });
+    return order.map(function (k) { return seen[k]; })
       .sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name, "ar"); });
   }
 
@@ -995,7 +1001,6 @@ window.EGY_TRANSPORT_UI = (function () {
         return '<button type="button" class="tr-filter' + (state.type === t.id ? " is-on" : "") + '" data-type="' + t.id + '" aria-pressed="' + (state.type === t.id) + '">' + esc(t.name) + "</button>";
       }).join("") +
       "</div></div>" +
-      (m.modesNote ? '<p class="tr-modes-note">' + esc(m.modesNote) + "</p>" : "") +
       '<div id="tr-list">' + listHtml() + "</div>" +
       "</div>" +
       gapsHtml(m.gaps) +
