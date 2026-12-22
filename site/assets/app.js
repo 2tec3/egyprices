@@ -4,7 +4,7 @@
 
   var D = window.EGY_PRICES || { meta: { categories: [] }, prices: [] };
   /* رقم بناء الموقع — بيتعرض في الفوتر عشان تعرف الجهاز شغال على أي نسخة من غير أدوات مطورين */
-  var BUILD = "v186";
+  var BUILD = "v188";
   var app = document.getElementById("app");
   var stamp = document.getElementById("footer-stamp");
 

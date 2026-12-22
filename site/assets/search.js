@@ -84,7 +84,9 @@ window.EGY_SEARCH = (function () {
     /* substring في أي موضع للكلمات من 3 حروف وطالع (عشان «فرا» تلاقي «فراخ»)،
        وبداية كلمة للكلمات الأقصر (عشان «بن» ما تمسكش «حسبن» لكن تمسك «بنزين»). */
     if (h.indexOf(v) >= 0) {
-      if (v.length >= 3) return true;
+      /* 4 حروف وطالع: substring في أي موضع. 3 حروف: بداية كلمة بس،
+         عشان «بيض» ما تمسكش «أبيض» و«فرا» تمسك «فراخ». */
+      if (v.length >= 4) return true;
       return (" " + h).indexOf(" " + v) >= 0;
     }
     return false;

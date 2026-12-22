@@ -2654,3 +2654,40 @@ tr.section-note-row .sec-note { font-weight: 400; }
 }
 .ep-intro__img { display: block; width: 100%; height: auto; border-radius: 18px; }
 @media (prefers-reduced-motion: reduce) { .ep-intro__v { animation: none !important; } }
+
+/* ===== v188: كروت الأسعار على الموبايل =====
+   كل صف بقى كارت مستقل: حواف واضحة، زوايا مدورة، ومسافة بينه وبين اللي بعده.
+   والمحتوى بيتقص جوه الكارت (overflow:hidden) فمستحيل سطر مصدر طويل أو شارة
+   تطلع برة حدود الكارت أو تركب على الصف اللي بعده. */
+@media (max-width: 900px) {
+  .table-card {
+    background: transparent; border: 0; box-shadow: none;
+    border-radius: 0; overflow: visible;
+  }
+  .table-card table.prices { min-width: 0; width: 100%; }
+  table.prices tr.price-row {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    margin: 0 0 10px;
+    padding: 12px 14px;
+    overflow: hidden;
+  }
+  table.prices tr.price-row:last-child { margin-bottom: 0; }
+  table.prices tr.price-row > td {
+    padding: 0; border: 0; min-width: 0; max-width: 100%;
+    overflow-wrap: anywhere; word-break: break-word;
+  }
+  table.prices tr.price-row .c-src {
+    white-space: normal; overflow-wrap: anywhere; word-break: break-word;
+    line-height: 1.55;
+  }
+  table.prices tr.price-row .c-date { flex-wrap: wrap; row-gap: 4px; }
+  table.prices tr.price-row .c-num { min-width: 0; }
+  table.prices tr.price-row .c-num .u { white-space: normal; }
+  table.prices tr.price-row:hover { background: var(--surface-2); }
+  table.prices tr.price-row:hover > td { background: transparent; }
+  table.prices tr.price-row:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  tr.section-row td { border-radius: 10px; }
+}
