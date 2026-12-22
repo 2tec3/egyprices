@@ -4,7 +4,7 @@
 
   var D = window.EGY_PRICES || { meta: { categories: [] }, prices: [] };
   /* رقم بناء الموقع — بيتعرض في الفوتر عشان تعرف الجهاز شغال على أي نسخة من غير أدوات مطورين */
-  var BUILD = "v185";
+  var BUILD = "v186";
   var app = document.getElementById("app");
   var stamp = document.getElementById("footer-stamp");
 
@@ -1533,6 +1533,30 @@
     return hay.toLowerCase().indexOf(q.toLowerCase()) !== -1;
   }
 
+  /* ترتيب أبجدي عربي: يتجاهل «ال» التعريف والهمزات والتشكيل وة/ه وى/ي،
+     وبيرتّب على أول حرف من اسم الصنف بترتيب الحروف العربية. */
+  var AR_ORDER = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي";
+  function arKey(name) {
+    var S = window.EGY_SEARCH;
+    var t = S && typeof S.norm === "function" ? S.norm(name) : String(name || "").toLowerCase();
+    t = t.replace(/^ال/, "").replace(/\s+/g, " ").trim();
+    return t;
+  }
+  function arRank(ch) {
+    var i = AR_ORDER.indexOf(ch);
+    return i < 0 ? 99 : i;
+  }
+  function arCompare(a, b) {
+    var ka = arKey(a), kb = arKey(b);
+    var n = Math.min(ka.length, kb.length);
+    for (var i = 0; i < n; i++) {
+      var ra = arRank(ka.charAt(i)), rb = arRank(kb.charAt(i));
+      if (ra !== rb) return ra - rb;
+      if (ka.charAt(i) !== kb.charAt(i)) return ka.charAt(i) < kb.charAt(i) ? -1 : 1;
+    }
+    return ka.length - kb.length;
+  }
+
   function filtered() {
     var q = state.q.trim();
     return D.prices.filter(function (p) {
@@ -1546,7 +1570,7 @@
         if (state.badge === "market" && (isOfficial || isTamween)) return false;
       }
       return matches(p, q);
-    });
+    }).sort(function (a, b) { return arCompare(a.name, b.name); });
   }
 
   /* الصف اللي آخر تحقق منه أقدم من 3 أيام من أحدث تحقق في الداتا — بنقولها صريحة */
