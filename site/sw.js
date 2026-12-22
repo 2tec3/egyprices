@@ -7,7 +7,7 @@
    - كل ملف بيتحفظ لوحده: فشل ملف واحد (502 من الاستضافة مثلًا) مايوقفش تثبيت
      العامل. اللي فشل بيتكمّل بعدين (topUp) أول ما الشبكة ترجع. */
 
-var VERSION = "v178-2026-12-22-static-snapshot-5";
+var VERSION = "v179-2026-12-22-article-overflow";
 var SHELL_CACHE = "egyprices-shell-" + VERSION;
 var DATA_CACHE = "egyprices-data-" + VERSION;
 

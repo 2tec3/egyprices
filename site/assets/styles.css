@@ -1216,6 +1216,14 @@ html[data-hide-install="1"] #install-btn { display: none !important; }
 .article-text h2 { margin: 22px 0 8px; font-size: 19px; }
 .article-text ul, .article-text ol { margin: 0 0 14px; padding-inline-start: 22px; }
 .article-text li { margin-bottom: 6px; }
+/* روابط طويلة (خصوصًا روابط مصدر مشفّرة) كانت بتكسر عرض الصفحة على الموبايل */
+.article-text a, .article-body a, .inline-link, .article-src a {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.article-text, .article-body, .article { min-width: 0; max-width: 100%; }
+.article-text p, .article-text li { overflow-wrap: anywhere; }
+
 .article-src { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted-2); }
 .article-src a { color: var(--muted); text-decoration: none; font-weight: 600; }
 .article-foot { margin: 18px 0 0; }
