@@ -379,6 +379,15 @@ window.EGY_NEWS = (function () {
 
   /* أي رابط مكتوب جوه نص المقال بيتحول لينك قابل للضغط — من غير ما نلمس
      الروابط الموجودة أصلاً ولا نكوّن <a> جوه <a>. */
+  /* اسم الموقع من الرابط: amwalalghad.com → amwalalghad */
+  function siteName(url) {
+    try {
+      var h = new URL(url).hostname.replace(/^www\./i, "");
+      var p = h.split(".");
+      return p.length >= 2 ? p[p.length - 2] : h;
+    } catch (e) { return "الموقع الأصلي"; }
+  }
+
   function linkify(html) {
     var parts = String(html).split(/(<[^>]+>)/);
     var inAnchor = false;
@@ -392,8 +401,10 @@ window.EGY_NEWS = (function () {
       return seg.replace(/https?:\/\/[^\s<>"']+/g, function (u) {
         var clean = u.replace(/[.,;:!؟،)\]»]+$/, "");
         var tail = u.slice(clean.length);
-        return '<a class="inline-link" href="' + clean + '" target="_blank" rel="noopener noreferrer">' +
-          clean + "</a>" + tail;
+        /* بدل ما نعرض الرابط الطويل كله، بنعرض «المصدر: اسم الموقع» —
+           والاسم بيتاخد من الرابط نفسه مش مكتوب بالإيد. */
+        return '<a class="inline-link" href="' + clean + '" target="_blank" rel="noopener noreferrer"' +
+          ' title="' + clean + '">المصدر: ' + esc(siteName(clean)) + "</a>" + tail;
       });
     }).join("");
   }
