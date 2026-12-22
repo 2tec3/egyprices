@@ -563,12 +563,22 @@ tr.price-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2p
     border-bottom: 1px solid var(--border);
   }
   tr.price-row td { padding: 0; border: 0; width: auto; min-width: 0; }
-  tr.price-row .c-name { grid-column: 1; grid-row: 1; }
-  tr.price-row .c-num { grid-column: 2; grid-row: 1; }
+  /* الاسم بياخد السطر الأول مع السعر، وكل حاجة تانية سطر لوحدها بعرض الكارت
+     عشان مفيش اسم مصدر طويل يعصر عمود الاسم ولا شارة تطلع برة الحدود */
+  tr.price-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  tr.price-row .c-name { grid-column: 1; grid-row: 1; min-width: 0; }
+  tr.price-row .c-name .nm { display: block; }
+  tr.price-row .c-num { grid-column: 2; grid-row: 1; text-align: end; white-space: nowrap; }
   tr.price-row .c-num .v { font-size: 1.033em; }
-  tr.price-row .c-src { grid-column: 1; grid-row: 2; font-size: 12.5px; white-space: normal; }
-  tr.price-row .c-date { grid-column: 1; grid-row: 3; font-size: 12px; color: var(--muted-2); }
-  tr.price-row .c-badge { grid-column: 2; grid-row: 2 / span 2; align-self: start; justify-self: end; }
+  tr.price-row .c-src { grid-column: 1 / -1; grid-row: 2; font-size: 12.5px; white-space: normal; overflow-wrap: anywhere; color: var(--muted); }
+  tr.price-row .c-date { grid-column: 1 / -1; grid-row: 3; font-size: 12px; color: var(--muted-2); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  tr.price-row .c-badge {
+    grid-column: 1 / -1; grid-row: 4; justify-self: stretch;
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    margin-top: 4px;
+  }
+  tr.price-row .c-badge .badge, tr.price-row .c-badge .basis-chip, tr.price-row .c-badge .stale-chip { white-space: nowrap; }
+  tr.price-row .c-badge .report-open, tr.price-row .c-badge button { white-space: nowrap; }
   .detail-card { padding: 18px; }
   .prose { padding: 20px 16px 24px; border-radius: 14px; margin: 14px 0 34px; }
   .detail-price { text-align: right; }

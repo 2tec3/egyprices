@@ -81,8 +81,13 @@ window.EGY_SEARCH = (function () {
      و«بيض» ما تمسكش «أبيض». الكلمة الطويلة ينفع تيجي جوه كلمة أطول. */
   function hitWord(h, v) {
     if (!v) return false;
-    if (v.length <= 3) return (" " + h + " ").indexOf(" " + v + " ") >= 0;
-    return h.indexOf(v) >= 0;
+    /* substring في أي موضع للكلمات من 3 حروف وطالع (عشان «فرا» تلاقي «فراخ»)،
+       وبداية كلمة للكلمات الأقصر (عشان «بن» ما تمسكش «حسبن» لكن تمسك «بنزين»). */
+    if (h.indexOf(v) >= 0) {
+      if (v.length >= 3) return true;
+      return (" " + h).indexOf(" " + v) >= 0;
+    }
+    return false;
   }
 
   function match(hay, q) {
