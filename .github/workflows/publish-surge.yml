@@ -2,12 +2,12 @@
 # الأسرار المطلوبة (Settings → Secrets and variables → Actions):
 #   SURGE_TOKEN · SURGE_LOGIN · SUPABASE_URL · SUPABASE_KEY
 # المتغيرات (Variables): SITE_DOMAIN · SITE_URL
-# الملف ده مش مدفوع على أي ريبو — جاهز محليًا لحد ما يوافق العميل.
+# المسار الأساسي: webhook من القاعدة (repository_dispatch) — والـcron احتياطي كل 6 ساعات.
 name: publish
 on:
   schedule:
-    # كل 15 دقيقة، ببداية 7 دقايق بعد رأس الربع عشان نتجنب وقت الزحمة (بداية كل ساعة)
-    - cron: "7,22,37,52 * * * *"
+    # احتياطي بس: كل 6 ساعات. المسار الأساسي هو repository_dispatch من القاعدة وقت أي تعديل.
+    - cron: "7 */6 * * *"
   repository_dispatch:
     types: [content_changed]   # المسار الفوري: Supabase بينادي هنا وقت أي تعديل
   workflow_dispatch:
@@ -35,10 +35,18 @@ jobs:
         with:
           path: ~/.npm
           key: npm-surge-v1
-      - name: بناء /snap من القاعدة
+      - name: كاش حالة السحب (بصمة آخر تحديث لكل جدول)
+        uses: actions/cache@v4
+        with:
+          path: tools/.snapshot-cache.json
+          key: snapshot-state-${{ github.run_id }}
+          restore-keys: |
+            snapshot-state-
+      - name: بناء /snap من القاعدة (سحب incremental)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          SNAPSHOT_STATE: tools/.snapshot-cache.json
         run: python3 tools/make-snapshot.py site/snap
       - name: هل المحتوى اتغير؟
         id: diff

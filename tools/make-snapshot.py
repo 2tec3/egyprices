@@ -1,27 +1,47 @@
 #!/usr/bin/env python3
-"""يبني snapshot الموقع (أسعار + أخبار) من Supabase ويكتب الملفات في مجلد."""
+"""يبني snapshot الموقع (أسعار + أخبار) من Supabase ويكتب الملفات في مجلد.
+
+سحب incremental: الجداول الكبيرة (prices / articles) بتتقاس ببصمة صغيرة الأول
+(max updated_at + عدد الصفوف)، ولو البصمة ما اتغيرتش بنعيد استخدام آخر نسخة
+محفوظة في كاش محلي بدل ما نسحب الجدول كله. الجداول الصغيرة (categories،
+notices، market_*) بتتسحب كل مرة لأنها أقل من كيلو بايت.
+"""
 import hashlib, json, sys, os, gzip, urllib.request, datetime
 
 U = os.environ.get("SUPABASE_URL", "https://iygnolpkrfhzixebfqch.supabase.co").rstrip("/")
 K = os.environ.get("SUPABASE_KEY", "sb_publishable_bLJFT8wTFXlb4jtBwLPM6w_7qkoAlAj")
+STATE = os.environ.get("SNAPSHOT_STATE", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".snapshot-cache.json"))
 
-def get(path):
-    req = urllib.request.Request(U + path, headers={"apikey": K, "Accept-Encoding": "gzip"})
-    with urllib.request.urlopen(req, timeout=60) as r:
+BYTES = {"download": 0, "wire": 0}
+
+def _open(req, timeout=60):
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read()
+        BYTES["wire"] += len(raw)
         if r.headers.get("Content-Encoding") == "gzip":
             raw = gzip.decompress(raw)
-        return json.loads(raw.decode())
+        BYTES["download"] += len(raw)
+        return r, raw
+
+def get(path, headers=None):
+    h = {"apikey": K, "Accept-Encoding": "gzip"}
+    h.update(headers or {})
+    r, raw = _open(urllib.request.Request(U + path, headers=h))
+    return json.loads(raw.decode())
+
+def get_with_headers(path, headers=None):
+    h = {"apikey": K, "Accept-Encoding": "gzip"}
+    h.update(headers or {})
+    r, raw = _open(urllib.request.Request(U + path, headers=h))
+    body = json.loads(raw.decode()) if raw.strip() else None
+    return body, dict(r.headers)
 
 def get_rpc(fn, body):
     data = json.dumps(body or {}).encode()
     req = urllib.request.Request(U + "/rest/v1/rpc/" + fn, data=data,
                                  headers={"apikey": K, "Content-Type": "application/json", "Accept-Encoding": "gzip"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        raw = r.read()
-        if r.headers.get("Content-Encoding") == "gzip":
-            raw = gzip.decompress(raw)
-        return json.loads(raw.decode())
+    r, raw = _open(req)
+    return json.loads(raw.decode())
 
 
 def dump(obj):
@@ -30,11 +50,55 @@ def dump(obj):
 def gz(b):
     return len(gzip.compress(b, 9))
 
+def load_state():
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+def save_state(st):
+    try:
+        os.makedirs(os.path.dirname(STATE) or ".", exist_ok=True)
+        with open(STATE, "w", encoding="utf-8") as f:
+            json.dump(st, f, ensure_ascii=False)
+    except Exception as e:
+        print("state: مش قادر أكتب الكاش (%s)" % e)
+
+def probe(table, col="updated_at"):
+    """بصمة رخيصة: آخر updated_at + عدد الصفوف. الرد أقل من 200 بايت."""
+    try:
+        last = get("/rest/v1/%s?select=%s&order=%s.desc.nullslast&limit=1" % (table, col, col))
+        mx = (last[0].get(col) if last else None)
+    except Exception:
+        return None
+    try:
+        _, hd = get_with_headers("/rest/v1/%s?select=id&limit=0" % table,
+                                 {"Prefer": "count=exact", "Range-Unit": "items", "Range": "0-0"})
+        cr = hd.get("Content-Range") or ""
+        cnt = cr.split("/")[-1] if "/" in cr else None
+    except Exception:
+        cnt = None
+    return {"max": mx, "count": cnt}
+
+def fetch_cached(state, table, path, col="updated_at"):
+    """لو البصمة زي آخر مرة، نرجع الصفوف المحفوظة؛ غير كده نسحب الجدول كله."""
+    p = probe(table, col)
+    cached = state.get(table) or {}
+    if p and p.get("max") is not None and cached.get("probe") == p and isinstance(cached.get("rows"), list):
+        print("%-18s probe unchanged (max=%s, count=%s) — من الكاش" % (table, p["max"], p["count"]))
+        return cached["rows"]
+    rows = get(path)
+    print("%-18s سحب كامل: %d صف%s" % (table, len(rows), "" if p is None else " (probe max=%s, count=%s)" % (p["max"], p["count"])))
+    state[table] = {"probe": p, "rows": rows}
+    return rows
+
 def main(outdir):
+    state = load_state()
     cats = get("/rest/v1/categories?select=id,name,sort&order=sort.asc")
-    prices = get("/rest/v1/prices?select=*&order=category.asc,sort.asc")
+    prices = fetch_cached(state, "prices", "/rest/v1/prices?select=*&order=category.asc,sort.asc")
     notices = get("/rest/v1/notices?select=id,body,active,created_at&order=created_at.desc&limit=20&active=eq.true")
-    arts = get("/rest/v1/articles?select=id,slug,title,summary,body,image_url,source_name,source_url,kind,tags,status,published_at&status=eq.published&order=published_at.desc&limit=100")
+    arts = fetch_cached(state, "articles", "/rest/v1/articles?select=id,slug,title,summary,body,image_url,source_name,source_url,kind,tags,status,published_at&status=eq.published&order=published_at.desc&limit=100")
     rows = get("/rest/v1/market_price_rows?select=price_id,paid,report_count,checked_on&active=is.true&order=checked_on.desc&limit=500")
     fares = get("/rest/v1/market_fares?select=route_id,mode,fare,report_count,checked_on&active=is.true&order=checked_on.desc&limit=500")
     overrides = get_rpc("transport_overrides", {})
@@ -47,7 +111,6 @@ def main(outdir):
 
     built = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
-    # كل مقال لوحده: القايمة بتنزل من غير نص المقال، والنص بيتنزّل لما حد يفتح المقال بس.
     files = {}
     index = []
     for a in arts:
@@ -61,8 +124,6 @@ def main(outdir):
             entry["file"] = name
         index.append(entry)
 
-    # الـhash بيتحسب على المحتوى بس (من غير builtAt)، عشان لو المحتوى ما اتغيرش
-    # يبقى نفس اسم الملف ومفيش أي تنزيل جديد على الأجهزة.
     site_body = {"categories": cats, "prices": prices, "notices": notices,
                  "marketRows": rows, "settings": settings_obj,
                  "fares": fares, "overrides": overrides, "railway": railway}
@@ -89,6 +150,7 @@ def main(outdir):
             f.write(body)
     with open(os.path.join(outdir, "latest.json"), "wb") as f:
         f.write(lb)
+    save_state(state)
     print("prices-%s.json  raw=%d  gz=%d" % (sh, len(sb), gz(sb)))
     print("news-%s.json    raw=%d  gz=%d" % (nh, len(nb), gz(nb)))
     print("latest.json      raw=%d  gz=%d" % (len(lb), gz(lb)))
@@ -97,6 +159,7 @@ def main(outdir):
         print("article files: %d files, gz each avg=%d max=%d" % (len(arts_gz), sum(arts_gz)//len(arts_gz), max(arts_gz)))
     print("FIRST VISIT gz (pointer+prices+news) = %d bytes" % (gz(sb) + gz(nb) + gz(lb)))
     print("ONE ARTICLE gz extra = %d bytes" % (sum(arts_gz)//len(arts_gz) if arts_gz else 0))
+    print("DOWNLOAD bytes = %d (%.1f KB) — wire (gzip) = %d (%.1f KB)" % (BYTES["download"], BYTES["download"] / 1024.0, BYTES["wire"], BYTES["wire"] / 1024.0))
 
 if __name__ == "__main__":
     main(sys.argv[1] if len(sys.argv) > 1 else "data")
