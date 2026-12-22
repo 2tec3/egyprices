@@ -6,9 +6,8 @@
 name: publish
 on:
   schedule:
-    # كل 15 دقيقة. السحب بقى incremental فالتكلفة 0.6 كيلو لكل تشغيل بدل 43 كيلو.
-    # لما يتظبط webhook من القاعدة (repository_dispatch) نمدّدها لـ6 ساعات.
-    - cron: "7,22,37,52 * * * *"
+    # شبكة أمان بس: كل 6 ساعات. المسار الأساسي هو التنبيه من القاعدة (pg_net + triggers → repository_dispatch).
+    - cron: "7 */6 * * *"
   repository_dispatch:
     types: [content_changed]   # المسار الفوري: Supabase بينادي هنا وقت أي تعديل
   workflow_dispatch:
@@ -48,6 +47,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           SNAPSHOT_STATE: tools/.snapshot-cache.json
+          # التنبيه معناه إن حاجة اتغيرت فعلًا: سحب كامل. الـcron الاحتياطي بس هو اللي بيستخدم البصمة.
+          SNAPSHOT_FORCE: ${{ github.event_name == 'repository_dispatch' || inputs.force }}
         run: python3 tools/make-snapshot.py site/snap
       - name: هل المحتوى اتغير؟
         id: diff

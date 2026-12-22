@@ -11,6 +11,7 @@ import hashlib, json, sys, os, gzip, urllib.request, datetime
 U = os.environ.get("SUPABASE_URL", "https://iygnolpkrfhzixebfqch.supabase.co").rstrip("/")
 K = os.environ.get("SUPABASE_KEY", "sb_publishable_bLJFT8wTFXlb4jtBwLPM6w_7qkoAlAj")
 STATE = os.environ.get("SNAPSHOT_STATE", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".snapshot-cache.json"))
+FORCE = str(os.environ.get("SNAPSHOT_FORCE", "")).lower() in ("1", "true", "yes")
 
 BYTES = {"download": 0, "wire": 0}
 
@@ -65,40 +66,59 @@ def save_state(st):
     except Exception as e:
         print("state: مش قادر أكتب الكاش (%s)" % e)
 
-def probe(table, col="updated_at"):
-    """بصمة رخيصة: آخر updated_at + عدد الصفوف. الرد أقل من 200 بايت."""
+def count_rows(table):
+    try:
+        _, hd = get_with_headers("/rest/v1/%s?select=id&limit=0" % table,
+                                 {"Prefer": "count=exact", "Range-Unit": "items", "Range": "0-0"})
+        cr = hd.get("Content-Range") or ""
+        return cr.split("/")[-1] if "/" in cr else None
+    except Exception:
+        return None
+
+def probe_updated_at(table, col="updated_at"):
+    """بصمة للأجد الجداول اللي فيها updated_at بتتحدث بمشغّل: آخر قيمة + عدد الصفوف."""
     try:
         last = get("/rest/v1/%s?select=%s&order=%s.desc.nullslast&limit=1" % (table, col, col))
         mx = (last[0].get(col) if last else None)
     except Exception:
         return None
-    try:
-        _, hd = get_with_headers("/rest/v1/%s?select=id&limit=0" % table,
-                                 {"Prefer": "count=exact", "Range-Unit": "items", "Range": "0-0"})
-        cr = hd.get("Content-Range") or ""
-        cnt = cr.split("/")[-1] if "/" in cr else None
-    except Exception:
-        cnt = None
-    return {"max": mx, "count": cnt}
+    return {"max": mx, "count": count_rows(table)}
 
-def fetch_cached(state, table, path, col="updated_at"):
+def probe_fingerprint(table, cols):
+    """بصمة للجداول اللي updated_at فيها مش بيتحدث (زي prices):
+    بنسحب أعمدة صغيرة بس ونعمل hash — أقل من 2 كيلو مضغوط بدل الجدول كله."""
+    try:
+        rows = get("/rest/v1/%s?select=%s&order=id.asc" % (table, cols))
+    except Exception:
+        return None
+    fp = hashlib.sha256(dump(rows)).hexdigest()[:16]
+    return {"fp": fp, "count": len(rows)}
+
+def fetch_cached(state, table, path, probe_fn):
     """لو البصمة زي آخر مرة، نرجع الصفوف المحفوظة؛ غير كده نسحب الجدول كله."""
-    p = probe(table, col)
+    if FORCE:
+        rows = get(path)
+        print("%-18s سحب كامل (force من التنبيه): %d صف" % (table, len(rows)))
+        state[table] = {"probe": probe_fn(), "rows": rows}
+        return rows
+    p = probe_fn()
     cached = state.get(table) or {}
-    if p and p.get("max") is not None and cached.get("probe") == p and isinstance(cached.get("rows"), list):
-        print("%-18s probe unchanged (max=%s, count=%s) — من الكاش" % (table, p["max"], p["count"]))
+    if p and cached.get("probe") == p and isinstance(cached.get("rows"), list):
+        print("%-18s probe unchanged (%s) — من الكاش" % (table, p))
         return cached["rows"]
     rows = get(path)
-    print("%-18s سحب كامل: %d صف%s" % (table, len(rows), "" if p is None else " (probe max=%s, count=%s)" % (p["max"], p["count"])))
+    print("%-18s سحب كامل: %d صف (probe=%s)" % (table, len(rows), p))
     state[table] = {"probe": p, "rows": rows}
     return rows
 
 def main(outdir):
     state = load_state()
     cats = get("/rest/v1/categories?select=id,name,sort&order=sort.asc")
-    prices = fetch_cached(state, "prices", "/rest/v1/prices?select=*&order=category.asc,sort.asc")
+    prices = fetch_cached(state, "prices", "/rest/v1/prices?select=*&order=category.asc,sort.asc",
+                          lambda: probe_fingerprint("prices", "id,value"))
     notices = get("/rest/v1/notices?select=id,body,active,created_at&order=created_at.desc&limit=20&active=eq.true")
-    arts = fetch_cached(state, "articles", "/rest/v1/articles?select=id,slug,title,summary,body,image_url,source_name,source_url,kind,tags,status,published_at&status=eq.published&order=published_at.desc&limit=100")
+    arts = fetch_cached(state, "articles", "/rest/v1/articles?select=id,slug,title,summary,body,image_url,source_name,source_url,kind,tags,status,published_at&status=eq.published&order=published_at.desc&limit=100",
+                        lambda: probe_updated_at("articles"))
     rows = get("/rest/v1/market_price_rows?select=price_id,paid,report_count,checked_on&active=is.true&order=checked_on.desc&limit=500")
     fares = get("/rest/v1/market_fares?select=route_id,mode,fare,report_count,checked_on&active=is.true&order=checked_on.desc&limit=500")
     overrides = get_rpc("transport_overrides", {})
