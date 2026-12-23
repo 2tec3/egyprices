@@ -1650,7 +1650,6 @@
      «مفيش أخبار منشورة لسه» بتظهر في حالة ok لوحدها، ولما العدد يطلع صفر فعلًا.
      التحميل والفشل ليهم شكل مختلف، عشان محدش يقرا «مفيش أخبار» وهي مش صحيحة. */
   var homeNews = { state: "idle", list: [], count: null, triedAt: 0 };
-  var HOME_NEWS_MAX = 10; /* كام مقال يبانوا في «آخر الأخبار» على الرئيسية */
   var homeNewsWatching = false;
   var HOME_NEWS_DELAYS = [900, 2200, 5000];
 
@@ -1722,7 +1721,7 @@
      نفس سطرين العنوان والتاريخ — عشان لما الأخبار توصل مفيش أي قفزة في الصفحة. */
   function homeNewsSkelHtml() {
     var out = "";
-    for (var i = 0; i < HOME_NEWS_MAX; i++) {
+    for (var i = 0; i < 3; i++) {
       out += '<div class="home-news-item is-skel" aria-hidden="true">' +
         '<span class="skel skel-t"></span><span class="skel skel-d"></span></div>';
     }
@@ -1745,9 +1744,7 @@
       return '<a class="home-news-item" data-article="' + esc(slug) + '" style="--i:' + homeNews.list.indexOf(a) + '" href="/news/' + encodeURIComponent(slug) + '">' +
         '<span class="home-news-t">' + esc(a.title || "") + "</span>" +
         '<span class="home-news-d">' + homeWhen(a.published_at) + "</span></a>";
-    }).join("") + "</div>" +
-      '<a class="home-news-all" href="#/news">عرض الكل' +
-      (homeNews.count ? " (" + homeNews.count + ")" : "") + " ←</a>";
+    }).join("") + "</div>";
   }
 
   /* يرسم البلوك من الحالة الحالية. لو المستخدم مش على الرئيسية، مفيش عنصر
@@ -1783,7 +1780,7 @@
       attempt++;
       return (store.articlesShared || store.loadArticles)({ kind: "all", limit: 100, offset: 0 }).then(function (rows) {
         var list = rows || [];
-        homeNews.list = list.slice(0, HOME_NEWS_MAX);
+        homeNews.list = list.slice(0, 3);
         homeNews.count = list.length;
         homeNews.state = "ok";
         homeNewsRender();

@@ -1824,12 +1824,6 @@ html.pr-open, html.pr-open body { overflow: hidden; }
 .home-news-item:hover { border-color: var(--border-strong); text-decoration: none; }
 .home-news-t { font-size: 13.5px; font-weight: 700; line-height: 1.5; }
 .home-news-d { font-size: 11px; color: var(--muted-2); }
-.home-news-all {
-  display: block; margin-top: 2px; padding: 10px 13px; text-align: center;
-  border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2);
-  font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none;
-}
-.home-news-all:hover { border-color: var(--border-strong); text-decoration: none; }
 
 .home-favs { display: flex; flex-direction: column; gap: 8px; }
 .home-fav {
